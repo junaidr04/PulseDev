@@ -5,8 +5,6 @@ import { useAuth } from '../context/AuthContext';
 import { getRoleTheme, useSyncRoleCssVariables } from '../theme/roleTheme';
 import { FlowButton } from '../components/ui/FlowButton';
 import {
-  Sparkles,
-  BrainCircuit,
   Cpu,
   Layers,
   AlertCircle,
@@ -159,7 +157,7 @@ export const AiAssistant: React.FC = () => {
         setGeneratedTasks(res.tasks);
       }
     } catch (e: any) {
-      setSprintError('AI Generation error: ' + (e.message || 'Unable to generate sprint stories.'));
+      setSprintError('Could not create the draft: ' + (e.message || 'Please try again.'));
     } finally {
       setIsGeneratingSprint(false);
     }
@@ -172,7 +170,7 @@ export const AiAssistant: React.FC = () => {
       column: task.column || 'backlog',
       priority: task.priority || 'high',
       estimateHours: task.estimateHours || 6,
-      tags: task.tags || ['AI', 'Generated'],
+      tags: task.tags || [],
     });
     setAddedTaskIndices((prev) => new Set(prev).add(index));
   };
@@ -210,32 +208,32 @@ export const AiAssistant: React.FC = () => {
   const AUDIT_TOPICS = [
     {
       id: 'JWT_SECURITY',
-      title: 'Zero-Trust JWT & Cryptographic Salts',
-      badge: 'SEC-01',
-      desc: 'Constant-time verification, HMAC SHA256 timing attack protection, stateless revocations.',
-      metrics: '256-bit entropy · < 2ms verify',
+      title: 'Authentication & Sessions',
+      badge: 'Security',
+      desc: 'Review token handling, password storage, and session expiry.',
+      metrics: 'Tokens · Passwords · Sessions',
     },
     {
       id: 'MONGO_INDEX',
-      title: 'MongoDB Compound ESR & Buffers',
-      badge: 'DB-04',
-      desc: 'Eliminates in-memory COLLSCAN, sets Equality-Sort-Range compound keys, keeps index in wiredTiger cache.',
-      metrics: 'Index hit ratio 99.4% · Zero COLLSCAN',
+      title: 'Database Performance',
+      badge: 'Database',
+      desc: 'Review indexes, query patterns, and connection settings.',
+      metrics: 'Indexes · Queries · Connections',
     },
     {
       id: 'EVENT_LOOP',
-      title: 'Event Loop Non-Blocking Pipeline',
-      badge: 'PERF-08',
-      desc: 'Prevents thread-pool starvation (UV_THREADPOOL_SIZE), enforces backpressure on streaming webhooks.',
-      metrics: '< 1.4ms p99 lag · Zero blocking syncs',
+      title: 'API Reliability',
+      badge: 'Backend',
+      desc: 'Review asynchronous work, request limits, and background processing.',
+      metrics: 'Async work · Limits · Queues',
     },
   ];
 
   const KNOWLEDGE_CATEGORIES = [
-    { id: 'mongodb', label: 'MongoDB & Mongoose ESR', icon: Zap },
-    { id: 'node & express event loop', label: 'Node Event Loop & Concurrency', icon: Cpu },
-    { id: 'jwt & system security', label: 'Zero-Trust JWT & Session Hardening', icon: ShieldCheck },
-    { id: 'react 19 & state concurrency', label: 'React 19 & Concurrent State', icon: Terminal },
+    { id: 'mongodb', label: 'MongoDB & Mongoose', icon: Zap },
+    { id: 'node & express event loop', label: 'Node.js & Express', icon: Cpu },
+    { id: 'jwt & system security', label: 'Authentication & Security', icon: ShieldCheck },
+    { id: 'react 19 & state concurrency', label: 'React & Frontend', icon: Terminal },
   ];
 
   return (
@@ -268,7 +266,7 @@ export const AiAssistant: React.FC = () => {
                 className="absolute inset-0 opacity-40 blur-sm"
                 style={{ backgroundImage: roleTheme.gradientCss }}
               />
-              <BrainCircuit
+              <Layers
                 className="relative z-10 h-5.5 w-5.5 transition-transform duration-300 group-hover:scale-110"
                 style={{ color: roleTheme.accentHex }}
               />
@@ -277,28 +275,18 @@ export const AiAssistant: React.FC = () => {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
-                  PulseDev AI Copilot
+                  Planning Assistant
                 </h1>
-                <span
-                  className="rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider"
-                  style={{
-                    borderColor: `rgba(${roleTheme.accentRgb}, 0.35)`,
-                    backgroundColor: `rgba(${roleTheme.accentRgb}, 0.1)`,
-                    color: roleTheme.accentHex,
-                  }}
-                >
-                  Gemini 2.5 Pro · Role Aware
-                </span>
                 <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-neutral-400">
                   <span
                     className="inline-block h-1.5 w-1.5 rounded-full animate-pulse"
                     style={{ backgroundColor: roleTheme.accentHex }}
                   />
-                  Cockpit: {roleTheme.cockpitTitle}
+                  Workspace: {roleTheme.cockpitTitle}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-neutral-400 line-clamp-1">
-                Autonomous sprint backlog synthesis, zero-trust architectural audits, and real-time technical runbooks.
+                Plan sprint work, review technical decisions, and explore engineering topics.
               </p>
             </div>
           </div>
@@ -320,8 +308,8 @@ export const AiAssistant: React.FC = () => {
         <div className="mx-auto mt-4 flex min-w-0 max-w-6xl items-center gap-2 overflow-x-auto border-t border-white/[0.06] pt-3 no-scrollbar">
           {[
             { id: 'sprint' as const, label: 'Story Planner', icon: Layers, count: generatedTasks.length },
-            { id: 'audit' as const, label: 'Architecture Review', icon: Cpu, badge: 'Live' },
-            { id: 'interview' as const, label: 'Knowledge Base', icon: BookOpen, badge: 'Runbooks' },
+            { id: 'audit' as const, label: 'Architecture Review', icon: Cpu },
+            { id: 'interview' as const, label: 'Knowledge Base', icon: BookOpen },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -366,11 +354,6 @@ export const AiAssistant: React.FC = () => {
                     {tab.count}
                   </span>
                 )}
-                {tab.badge && !isActive && (
-                  <span className="rounded bg-white/[0.06] px-1.5 py-0.2 font-mono text-[9px] text-neutral-400">
-                    {tab.badge}
-                  </span>
-                )}
               </button>
             );
           })}
@@ -410,11 +393,11 @@ export const AiAssistant: React.FC = () => {
                         style={{ backgroundColor: roleTheme.accentHex }}
                       />
                       <h3 className="text-sm font-bold text-white tracking-tight">
-                        Generate Technical Sprint Backlog
+                        Plan sprint work
                       </h3>
                     </div>
                     <p className="mt-0.5 text-xs text-neutral-400">
-                      Enter your feature or user story below to automatically synthesize concrete sprint tasks with estimates.
+                      Describe a feature or user story to create a draft set of tasks and estimates.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -430,8 +413,8 @@ export const AiAssistant: React.FC = () => {
                       </button>
                     )}
                     <div className="flex items-center gap-2 text-[11px] font-mono text-neutral-400 bg-white/[0.03] px-3 py-1 rounded-lg border border-white/[0.06] self-start sm:self-auto">
-                      <span>Engine:</span>
-                      <span className="font-semibold text-white">Gemini Structured Spec</span>
+                      <span>Draft tasks</span>
+                      <span className="font-semibold text-white">Review before adding</span>
                     </div>
                   </div>
                 </div>
@@ -446,7 +429,7 @@ export const AiAssistant: React.FC = () => {
                 <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-neutral-300 mb-1.5 flex items-center justify-between">
-                      <span>Epic / Feature Title</span>
+                      <span>Feature or Story</span>
                       <span className="text-[10px] font-mono text-neutral-500">Required</span>
                     </label>
                     <input
@@ -498,18 +481,18 @@ export const AiAssistant: React.FC = () => {
                 {/* Flow Button Call to Action */}
                 <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-white/[0.07]">
                   <div className="flex items-center gap-2 text-xs text-neutral-400">
-                    <Sparkles className="h-3.5 w-3.5" style={{ color: roleTheme.accentHex }} />
-                    <span>Automatically maps to Active Sprint columns and assigns realistic story points</span>
+                    <ArrowRight className="h-3.5 w-3.5" style={{ color: roleTheme.accentHex }} />
+                    <span>Review suggested priorities and estimates before adding tasks to the sprint</span>
                   </div>
 
                   <FlowButton
-                    text={isGeneratingSprint ? 'Gemini Generating Stories...' : 'Generate 3 Sprint Stories'}
+                    text={isGeneratingSprint ? 'Creating draft...' : 'Create sprint tasks'}
                     variant="accent"
                     size="md"
                     accentColor={roleTheme.accentHex}
                     onClick={handleGenerateSprint}
                     disabled={isGeneratingSprint}
-                    icon={Sparkles}
+                    icon={ArrowRight}
                   />
                 </div>
               </div>
@@ -520,7 +503,7 @@ export const AiAssistant: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-                        Generated Backlog Stories
+                        Suggested backlog tasks
                       </h4>
                       <span
                         className="rounded-full px-2 py-0.5 font-mono text-[11px] font-bold"
@@ -636,11 +619,11 @@ export const AiAssistant: React.FC = () => {
                         style={{ backgroundColor: roleTheme.accentHex }}
                       />
                       <h3 className="text-sm font-bold text-white tracking-tight">
-                        Architecture & Security Auditor
+                        Architecture & Security Review
                       </h3>
                     </div>
                     <p className="mt-0.5 text-xs text-neutral-400">
-                      Autonomous deep analysis of microservices, database schemas, cryptographic integrity, and async pipelines.
+                      Review service boundaries, data models, authentication, and asynchronous workflows.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -657,7 +640,7 @@ export const AiAssistant: React.FC = () => {
                     )}
                     <div className="flex items-center gap-2 text-[11px] font-mono text-neutral-400 bg-white/[0.03] px-3 py-1 rounded-lg border border-white/[0.06] self-start sm:self-auto">
                       <ShieldCheck className="h-3.5 w-3.5" style={{ color: roleTheme.accentHex }} />
-                      <span>Zero-Trust Protocol</span>
+                      <span>Review scope</span>
                     </div>
                   </div>
                 </div>
@@ -759,7 +742,7 @@ export const AiAssistant: React.FC = () => {
                 <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-white/[0.07]">
                   <div className="flex items-center gap-2 text-xs text-neutral-400">
                     <Cpu className="h-3.5 w-3.5" style={{ color: roleTheme.accentHex }} />
-                    <span>Review code and architecture with Gemini.</span>
+                    <span>Share context to get a focused technical review.</span>
                   </div>
 
                   <FlowButton
@@ -790,18 +773,8 @@ export const AiAssistant: React.FC = () => {
                   <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.07] mb-4">
                     <div className="flex items-center gap-2.5 font-bold text-xs text-white">
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                      <span>Gemini Technical Audit Verdict</span>
+                      <span>Review summary</span>
                     </div>
-                    <span
-                      className="rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold"
-                      style={{
-                        borderColor: `rgba(${roleTheme.accentRgb}, 0.4)`,
-                        backgroundColor: `rgba(${roleTheme.accentRgb}, 0.1)`,
-                        color: roleTheme.accentHex,
-                      }}
-                    >
-                      Model: {auditResult.modelUsed || 'gemini-2.5-pro'}
-                    </span>
                   </div>
 
                   {auditResult.error ? (
@@ -846,11 +819,11 @@ export const AiAssistant: React.FC = () => {
                         style={{ backgroundColor: roleTheme.accentHex }}
                       />
                       <h3 className="text-sm font-bold text-white tracking-tight">
-                        Engineering Runbooks & Architecture Playbooks
+                        Engineering Guides
                       </h3>
                     </div>
                     <p className="mt-0.5 text-xs text-neutral-400">
-                      Generate live incident mitigation runbooks, failover playbooks, and architectural reference manuals.
+                      Explore practical guidance on common backend, security, and frontend topics.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -914,11 +887,11 @@ export const AiAssistant: React.FC = () => {
                 <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-white/[0.07]">
                   <div className="flex items-center gap-2 text-xs text-neutral-400">
                     <Play className="h-3 w-3 fill-current" style={{ color: roleTheme.accentHex }} />
-                    <span>Synthesizes step-by-step production runbooks formatted in markdown</span>
+                    <span>Create a concise guide based on the selected topic</span>
                   </div>
 
                   <FlowButton
-                    text={isGeneratingQA ? 'Generating Playbook...' : 'Generate Engineering Guide'}
+                    text={isGeneratingQA ? 'Preparing guide...' : 'Create engineering guide'}
                     variant="accent"
                     size="md"
                     accentColor={roleTheme.accentHex}
@@ -945,7 +918,7 @@ export const AiAssistant: React.FC = () => {
                   <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.07] mb-4">
                     <div className="flex items-center gap-2.5 font-bold text-xs text-white">
                       <Terminal className="h-4 w-4" style={{ color: roleTheme.accentHex }} />
-                      <span>Production Engineering Playbook & Incident Guide</span>
+                      <span>Engineering Guide</span>
                     </div>
                     <span
                       className="rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold"
