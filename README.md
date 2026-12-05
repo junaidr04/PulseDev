@@ -243,6 +243,17 @@ PulseDev is a single Node service, so it deploys as one web service. This is how
 
 The start script runs `tsx`, which is a dev dependency, so the build command installs dev dependencies too.
 
+### Vercel frontend with the Render API
+
+The repository includes `vercel.json` for deploying the Vite frontend to Vercel while keeping the Express API on Render. Vercel forwards `/api/*` requests to the live Render service, so the frontend can keep using same-origin API paths.
+
+1. Import this GitHub repository into Vercel and keep the project root at `.`.
+2. Use the Vite defaults, or set the build command to `npm run build` and output directory to `dist`.
+3. Add `VITE_DEMO_PASSWORD` in Vercel only if you want the demo-account cards shown on the sign-in page. It must match `DEMO_ACCOUNTS_PASSWORD` on Render.
+4. Keep `MONGO_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, and other backend secrets in the Render service settings; do not add them to Vercel for this setup.
+
+If the Render API hostname changes, update the `/api/:path*` destination in `vercel.json` and redeploy. Commits pushed to the connected GitHub branch can then trigger Vercel deployments automatically.
+
 ### Environment variables
 
 | Variable | Notes |
