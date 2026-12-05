@@ -16,6 +16,9 @@ import {
   Download,
   ExternalLink,
   Reply,
+  Pencil,
+  Trash2,
+  Check,
 } from 'lucide-react';
 
 export interface ChatAttachment {
@@ -232,9 +235,26 @@ function mergeMessageLists(existing: ChatMessage[], incoming: ChatMessage[]): Ch
 
 function renderMessageWithMentions(text: string, isMe: boolean) {
   if (!text) return null;
-  const parts = text.split(/(@(?:Alex Chen|Priya Patel|Marcus Vance|Sophia Laurent|Jordan Blake|Alex|Priya|Marcus|Sophia|Jordan|ai\b))/gi);
+  const parts = text.split(/(https:\/\/[^\s]+|@(?:Alex Chen|Priya Patel|Marcus Vance|Sophia Laurent|Jordan Blake|Alex|Priya|Marcus|Sophia|Jordan|ai\b))/gi);
 
   return parts.map((part, idx) => {
+    if (part.startsWith('https://')) {
+      const punctuation = part.match(/[),.!?]+$/)?.[0] || '';
+      const href = punctuation ? part.slice(0, -punctuation.length) : part;
+      return (
+        <React.Fragment key={idx}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-300 underline underline-offset-2 break-all hover:text-indigo-200"
+          >
+            {href}
+          </a>
+          {punctuation}
+        </React.Fragment>
+      );
+    }
     if (part.startsWith('@')) {
       return (
         <span
@@ -251,6 +271,32 @@ function renderMessageWithMentions(text: string, isMe: boolean) {
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
   });
+}
+
+function shouldAskAssistant(text: string): boolean {
+  const normalized = text.trim().toLowerCase();
+  return (
+    /@ai\b/.test(normalized) ||
+    normalized.includes('?') ||
+    /\b(?:overview|summary|koddur|kotodur|koto dur|hoise|hoyeche|hoyese|cholche|agaitese|agacche)\b/.test(normalized) ||
+    /\b(?:question|explain|describe|define|help|tell me|show me|teach me|what is|what are|what does|how do|how to|how can|why is|why does|can you|could you|do you know|bujh\w*|bhuj\w*|ki|kivabe|kibhabe|keno|kothay|kokhon|bolo|bolen)\b/.test(normalized) ||
+    /(কি|কেন|কীভাবে|কিভাবে|কোথায়|কোথায়|কখন|বুঝিয়ে|বুঝাই|বুঝাও|বলুন)/.test(text)
+  );
+}
+
+function createLocalAssistantFallback(text: string): ChatMessage {
+  const searchUrl = new URL('https://www.google.com/search');
+  searchUrl.searchParams.set('q', text.replace(/@ai\b/gi, '').trim().slice(0, 300));
+  return {
+    _id: `local-ai-${Date.now()}`,
+    userId: 'pulse-ai-bot',
+    userName: 'PulseDev AI Copilot',
+    userRole: 'bot',
+    channel: 'engineering-sync',
+    text: `Google Search: ${searchUrl.toString()}`,
+    isAiResponse: true,
+    createdAt: new Date().toISOString(),
+  };
 }
 
 function getRoleBadgeLabel(role?: string, isBot?: boolean) {
@@ -285,6 +331,13 @@ export const TeamChatWidget: React.FC = () => {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState('');
+  const [messageActionPendingId, setMessageActionPendingId] = useState<string | null>(null);
+  const [messageActionError, setMessageActionError] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
 
   // Per-user read message IDs so every member sees accurate unread badge count
   const [readMsgIdsByUser, setReadMsgIdsByUser] = useState<Record<string, string[]>>(() => {
@@ -305,6 +358,7 @@ export const TeamChatWidget: React.FC = () => {
 
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isNearMessagesBottomRef = useRef(true);
+  const deletedMessageIdsRef = useRef(new Set<string>());
   const inputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
@@ -341,10 +395,13 @@ export const TeamChatWidget: React.FC = () => {
     try {
       const res = await api.messages.getAll();
       if (res.success && Array.isArray(res.messages) && res.messages.length > 0) {
+        const serverMessages = res.messages.filter(
+          (message: ChatMessage) => !deletedMessageIdsRef.current.has(message._id)
+        );
         setMessages((prev) => {
           const cached = loadSavedMessages();
           const combinedBase = mergeMessageLists(cached, prev);
-          const merged = mergeMessageLists(combinedBase, res.messages);
+          const merged = mergeMessageLists(combinedBase, serverMessages);
           saveMessagesToStorage(merged);
           return merged;
         });
@@ -421,6 +478,70 @@ export const TeamChatWidget: React.FC = () => {
   const handleInsertEmoji = (emoji: string) => {
     setInput((prev) => `${prev}${emoji}`);
     inputRef.current?.focus();
+  };
+
+  const handleSaveMessage = async (message: ChatMessage) => {
+    const text = editingText.trim();
+    if (!text || text.length > 5000) {
+      setMessageActionError({
+        id: message._id,
+        message: 'Enter a message with 5,000 characters or fewer.',
+      });
+      return;
+    }
+
+    setMessageActionPendingId(message._id);
+    setMessageActionError(null);
+    try {
+      const response = await api.messages.update(message._id, text);
+      if (!response.success || !response.message) {
+        throw new Error('The message could not be updated.');
+      }
+      setMessages((prev) => {
+        const updated = mergeMessageLists(prev, [response.message]);
+        saveMessagesToStorage(updated);
+        return updated;
+      });
+      setEditingMessageId(null);
+      setEditingText('');
+    } catch (error) {
+      setMessageActionError({
+        id: message._id,
+        message: error instanceof Error ? error.message : 'The message could not be updated.',
+      });
+    } finally {
+      setMessageActionPendingId(null);
+    }
+  };
+
+  const handleDeleteMessage = async (message: ChatMessage) => {
+    if (!window.confirm('Delete this message? This cannot be undone.')) return;
+
+    setMessageActionPendingId(message._id);
+    setMessageActionError(null);
+    try {
+      const response = await api.messages.delete(message._id);
+      if (!response.success) {
+        throw new Error('The message could not be deleted.');
+      }
+      deletedMessageIdsRef.current.add(message._id);
+      setMessages((prev) => {
+        const updated = prev.filter((item) => item._id !== message._id);
+        saveMessagesToStorage(updated);
+        return updated;
+      });
+      if (editingMessageId === message._id) {
+        setEditingMessageId(null);
+        setEditingText('');
+      }
+    } catch (error) {
+      setMessageActionError({
+        id: message._id,
+        message: error instanceof Error ? error.message : 'The message could not be deleted.',
+      });
+    } finally {
+      setMessageActionPendingId(null);
+    }
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -528,6 +649,29 @@ export const TeamChatWidget: React.FC = () => {
             markMessagesReadForCurrentUser(merged);
             return merged;
           });
+        }
+        if (textToSend && shouldAskAssistant(textToSend)) {
+          try {
+            const assistantResponse = await api.messages.ask(textToSend, 'engineering-sync');
+            if (!assistantResponse.success || !assistantResponse.message) {
+              throw new Error('The assistant returned no answer.');
+            }
+            setMessages((prev) => {
+              const merged = mergeMessageLists(prev, [assistantResponse.message]);
+              saveMessagesToStorage(merged);
+              markMessagesReadForCurrentUser(merged);
+              return merged;
+            });
+          } catch (error) {
+            console.error('[Chat assistant request]', error);
+            const fallback = createLocalAssistantFallback(textToSend);
+            setMessages((prev) => {
+              const merged = mergeMessageLists(prev, [fallback]);
+              saveMessagesToStorage(merged);
+              markMessagesReadForCurrentUser(merged);
+              return merged;
+            });
+          }
         }
         await fetchMessages();
         setTimeout(() => {
@@ -692,6 +836,9 @@ export const TeamChatWidget: React.FC = () => {
                   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=128&h=128&q=80';
 
                 const isMe = senderName === user?.name && !isBot;
+                const isOwnMessage = Boolean(user?._id && msg.userId === user._id && !isBot);
+                const canManageMessage =
+                  isOwnMessage && /^[a-f\d]{24}$/i.test(msg._id);
                 const roleBadge = getRoleBadgeLabel(senderRole, isBot);
 
                 const rawTime = msg.createdAt ? new Date(msg.createdAt) : new Date();
@@ -769,17 +916,68 @@ export const TeamChatWidget: React.FC = () => {
                       )}
 
                       {(msg.text || msg.replyTo) && (
-                        <div
-                          className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                            isBot
-                              ? 'bg-indigo-500/10 border border-indigo-500/25 text-neutral-100'
-                              : isMe
-                              ? 'bg-white text-[#0b0c0e] font-medium'
-                              : 'bg-[#171a21] border border-white/[0.07] text-neutral-200'
-                          }`}
-                        >
-                          {renderMessageWithMentions(msg.text, isMe)}
-                        </div>
+                        editingMessageId === msg._id ? (
+                          <form
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              void handleSaveMessage(msg);
+                            }}
+                            className="w-full rounded-xl border border-indigo-400/40 bg-[#171a21] p-2.5"
+                          >
+                            <textarea
+                              autoFocus
+                              value={editingText}
+                              onChange={(event) => setEditingText(event.target.value)}
+                              maxLength={5000}
+                              rows={Math.min(Math.max(editingText.split('\n').length, 2), 6)}
+                              aria-label="Edit your message"
+                              className="w-full resize-y rounded-lg bg-black/20 px-2.5 py-2 text-xs leading-relaxed text-white outline-none focus:ring-1 focus:ring-indigo-400"
+                            />
+                            <div className="mt-2 flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={messageActionPendingId === msg._id}
+                                onClick={() => {
+                                  setEditingMessageId(null);
+                                  setEditingText('');
+                                  setMessageActionError(null);
+                                }}
+                                className="rounded-md px-2 py-1 text-[11px] text-neutral-400 hover:bg-white/[0.08] hover:text-white disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={
+                                  messageActionPendingId === msg._id ||
+                                  !editingText.trim() ||
+                                  editingText.length > 5000
+                                }
+                                className="inline-flex items-center gap-1 rounded-md bg-indigo-500 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-400 disabled:opacity-50"
+                              >
+                                <Check className="h-3 w-3" />
+                                {messageActionPendingId === msg._id ? 'Saving…' : 'Save'}
+                              </button>
+                            </div>
+                            {messageActionError?.id === msg._id && (
+                              <p role="alert" className="mt-2 text-[11px] text-rose-300">
+                                {messageActionError.message}
+                              </p>
+                            )}
+                          </form>
+                        ) : (
+                          <div
+                            className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                              isBot
+                                ? 'bg-indigo-500/10 border border-indigo-500/25 text-neutral-100'
+                                : isMe
+                                ? 'bg-white text-[#0b0c0e] font-medium'
+                                : 'bg-[#171a21] border border-white/[0.07] text-neutral-200'
+                            }`}
+                          >
+                            {renderMessageWithMentions(msg.text, isMe)}
+                          </div>
+                        )
                       )}
 
                       {/* Rendered Image & PDF Attachments */}
@@ -836,18 +1034,55 @@ export const TeamChatWidget: React.FC = () => {
                         </div>
                       )}
                       {!isBot && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReplyingTo(msg);
-                            inputRef.current?.focus();
-                          }}
-                          className="mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-neutral-500 hover:bg-white/[0.06] hover:text-neutral-200"
-                          title={`Reply to ${senderName}`}
-                        >
-                          <Reply className="h-3 w-3" />
-                          Reply
-                        </button>
+                        <div className={`mt-1 flex items-center gap-1 ${isMe ? 'flex-row-reverse' : ''}`}>
+                          {canManageMessage && editingMessageId !== msg._id && (
+                            <>
+                              {msg.text.trim() && (
+                                <button
+                                  type="button"
+                                  disabled={messageActionPendingId !== null}
+                                  onClick={() => {
+                                    setEditingMessageId(msg._id);
+                                    setEditingText(msg.text);
+                                    setMessageActionError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-neutral-500 hover:bg-white/[0.06] hover:text-neutral-200 disabled:opacity-50"
+                                  aria-label="Edit your message"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  Edit
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={messageActionPendingId !== null}
+                                onClick={() => void handleDeleteMessage(msg)}
+                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-neutral-500 hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-50"
+                                aria-label="Delete your message"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                Delete
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplyingTo(msg);
+                              inputRef.current?.focus();
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-neutral-500 hover:bg-white/[0.06] hover:text-neutral-200"
+                            title={`Reply to ${senderName}`}
+                          >
+                            <Reply className="h-3 w-3" />
+                            Reply
+                          </button>
+                        </div>
+                      )}
+                      {messageActionError?.id === msg._id && editingMessageId !== msg._id && (
+                        <p role="alert" className="mt-1 text-[11px] text-rose-300">
+                          {messageActionError.message}
+                        </p>
                       )}
                     </div>
                   </div>

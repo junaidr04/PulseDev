@@ -231,6 +231,11 @@ export const api = {
   // Engineer Team Chat & Copilot Messages
   messages: {
     getAll: () => request('/api/messages'),
+    ask: (text: string, channel = 'engineering-sync') =>
+      request('/api/messages/ask', {
+        method: 'POST',
+        body: JSON.stringify({ text, channel }),
+      }),
     send: (
       text: string,
       channel = 'engineering-sync',
@@ -240,6 +245,15 @@ export const api = {
       request('/api/messages', {
         method: 'POST',
         body: JSON.stringify({ text, channel, attachments, replyTo }),
+      }),
+    update: (id: string, text: string) =>
+      request(`/api/messages/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ text }),
+      }),
+    delete: (id: string) =>
+      request(`/api/messages/${id}`, {
+        method: 'DELETE',
       }),
   },
 };

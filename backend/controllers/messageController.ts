@@ -1,7 +1,35 @@
 import { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import db, { MessageDoc } from '../config/db.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
 import { sendServerError } from '../middleware/errorMiddleware.js';
+import { canManageMessage } from '../utils/messagePermissions.js';
+
+const findOwnedMessage = async (
+  id: string,
+  userId: string | undefined,
+  res: Response
+): Promise<MessageDoc | null> => {
+  if (!userId) {
+    res.status(401).json({ success: false, message: 'Please sign in to manage messages.' });
+    return null;
+  }
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    res.status(404).json({ success: false, message: 'Message not found.' });
+    return null;
+  }
+
+  const message = await db.messages.findById(id);
+  if (!message) {
+    res.status(404).json({ success: false, message: 'Message not found.' });
+    return null;
+  }
+  if (!canManageMessage(message, userId)) {
+    res.status(403).json({ success: false, message: 'You can only manage your own messages.' });
+    return null;
+  }
+  return message;
+};
 
 export const getMessages = async (req: Request, res: Response) => {
   try {
@@ -90,10 +118,9 @@ export const createMessage = async (req: AuthRequest, res: Response) => {
       ...(replyDetails ? { replyTo: replyDetails } : {}),
     });
 
-    const lower = cleanText.toLowerCase();
-
     // Check if a specific team member was @mentioned
     const allUsers = await db.users.find();
+    const lower = cleanText.toLowerCase();
     for (const member of allUsers) {
       const firstName = member.name.split(' ')[0].toLowerCase();
       if (
@@ -124,35 +151,50 @@ export const createMessage = async (req: AuthRequest, res: Response) => {
       }
     }
 
-    // Check if the user addressed AI or asked for help
-    if (lower.includes('@ai') || lower.includes('copilot') || lower.includes('help')) {
-      setTimeout(async () => {
-        let aiAnswer = 'I am your PulseDev Engineering Copilot. I can help with engineering questions, sprint updates, and workspace workflows.';
-        if (lower.includes('index') || lower.includes('mongodb')) {
-          aiAnswer = 'Tip: Always use the ESR (Equality, Sort, Range) rule for MongoDB compound indexes to avoid COLLSCAN stages on high-traffic queries.';
-        } else if (lower.includes('review') || lower.includes('pr')) {
-          aiAnswer = 'Make sure unit tests pass with Jest/Vitest and mutation coverage is above 85% before requesting QA sign-off.';
-        } else if (lower.includes('deploy') || lower.includes('docker')) {
-          aiAnswer = 'Deployment pipelines are armed. Blue/Green zero-downtime routing active on Kubernetes ingress.';
-        }
-
-        await db.messages.create({
-          userId: 'pulse-ai-bot',
-          userName: 'PulseDev AI Copilot',
-          userAvatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=128&h=128&q=80',
-          userRole: 'admin',
-          text: aiAnswer,
-          channel,
-          isAiResponse: true,
-        });
-      }, 500);
-    }
-
     res.status(201).json({
       success: true,
       message: newMsg,
     });
   } catch (error: any) {
     sendServerError(res, error, 'Message create');
+  }
+};
+
+export const updateMessage = async (req: AuthRequest, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    if (!text || text.length > 5000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Enter message text with 5,000 characters or fewer.',
+      });
+    }
+
+    const message = await findOwnedMessage(req.params.id, req.user?._id, res);
+    if (!message) return;
+
+    const updated = await db.messages.findByIdAndUpdate(message._id, { text }, { new: true });
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Message not found.' });
+    }
+    return res.json({ success: true, message: updated });
+  } catch (error: any) {
+    sendServerError(res, error, 'Message update');
+  }
+};
+
+export const deleteMessage = async (req: AuthRequest, res: Response) => {
+  try {
+    const message = await findOwnedMessage(req.params.id, req.user?._id, res);
+    if (!message) return;
+
+    const deleted = await db.messages.findByIdAndDelete(message._id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Message not found.' });
+    }
+    return res.json({ success: true, message: deleted });
+  } catch (error: any) {
+    sendServerError(res, error, 'Message delete');
   }
 };

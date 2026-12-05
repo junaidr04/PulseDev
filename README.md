@@ -43,7 +43,7 @@ There is one exception. An administrator can ship an issue without a QA pass, bu
 
 ### Other things you can do
 
-- **Chat with the team** in the app. Reply to a message, mention someone, attach a file.
+- **Chat with the team** in the app. Reply to a message, mention someone, attach a file, and edit or delete your own messages.
 - **Get notifications** about activity that concerns you, and see what you have already read.
 - **Use the Planning Assistant.** For example, type "customers should be able to reset their password by email" and it drafts a list of tasks. It can also review an architecture or security idea and give you an interview question with an answer. Treat the output as a draft, not as a final answer.
 - **Check the audit log** (admin only) to see who signed in, moved an issue or approved work, and when.
@@ -90,7 +90,7 @@ A good way to try it: sign in as Marcus, move an issue to In Review, then open t
 - **QA review:** QA passes or rejects issues in review. A rejection needs a reason, keeps a history entry, sends the issue back to In Progress and notifies the people involved.
 - **Role-based permissions:** each role can do different things on the board, and the API checks them again. A forbidden action returns a 403 with a short explanation, shown as a toast.
 - **Audit log:** admin actions such as a QA override are recorded.
-- **Team chat:** messages, replies, mentions and file attachments.
+- **Team chat:** messages, replies, mentions and file attachments. Authors can edit or delete their own messages. Ask `@ai` about PulseDev workflows or engineering; it answers in the language you use and links to Google Search when it cannot provide a reliable answer.
 - **Notifications:** a notification center with read state per user.
 - **Planning Assistant:** generate a draft backlog, ask for an architecture or security review, or get an interview question and answer. It uses Gemini when a key is set and falls back to built-in content when it is not.
 - **Mobile layout:** the navigation is a drawer, the board scrolls one column at a time, and the audit log turns into stacked entries on small screens.
@@ -173,7 +173,7 @@ Everything is under `/api`. Protected routes need a signed-in session.
 | `/api/users` | Sign in, register, profile, team list, password change, admin user and audit operations |
 | `/api/projects` | List and create projects, analytics, project tasks |
 | `/api/tasks` | Create, update, comment, delete, QA pass and reject |
-| `/api/messages` | Team chat |
+| `/api/messages` | Team chat; authors can edit or delete their own messages |
 | `/api/notifications` | Notifications and read state |
 | `/api/ai` | Sprint generation, architecture review, interview Q&A |
 | `/api/database` | Admin-only data inspector and reset tools |
@@ -251,7 +251,7 @@ The start script runs `tsx`, which is a dev dependency, so the build command ins
 | `NODE_VERSION` | `22` (Render setting) |
 | `MONGO_URI` | Atlas connection string with a user limited to this database |
 | `JWT_SECRET` | Required in production. Use a long random value. |
-| `GEMINI_API_KEY` | Optional |
+| `GEMINI_API_KEY` | Optional. Enables open-ended assistant answers; PulseDev workflow answers and Google Search fallback still work without it. |
 | `DEMO_ACCOUNTS_PASSWORD` | Optional. Password for the four demo accounts, at least 6 characters |
 | `VITE_DEMO_PASSWORD` | Optional. Same value as above, used at build time to show it on the sign-in page |
 
