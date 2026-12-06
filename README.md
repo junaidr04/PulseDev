@@ -178,6 +178,7 @@ Everything is under `/api`. Protected routes need a signed-in session.
 | `/api/ai` | Sprint generation, architecture review, interview Q&A |
 | `/api/database` | Admin-only data inspector and reset tools |
 | `/api/system` | Health check and diagnostics |
+| `/api/health` | Unauthenticated service health status |
 
 ## Run it locally
 
@@ -229,42 +230,35 @@ Never commit `.env`, API keys or passwords.
 
 The importer reads the six JSON collection files, inserts them in a transaction, refuses to run if any target collection already has documents, and leaves the original files alone.
 
-Health check: `GET /api/system/health`
+Health check: `GET /api/health`
 
-## Deploy
+## Deployment
 
-PulseDev is a single Node service, so it deploys as one web service. This is how the live demo is set up on Render.
+Architecture: Vercel (frontend) -> Render (Express API) -> MongoDB Atlas.
 
-| Setting | Value |
-| --- | --- |
-| Build command | `npm ci --include=dev && npm run build` |
-| Start command | `npm run start` |
-| Root directory | leave empty |
+| Variable | Set on | Purpose |
+| --- | --- | --- |
+| `VITE_API_URL` | Vercel | Render API base URL ending in `/api`; local fallback is `http://localhost:3000/api`. |
+| `CLIENT_URL` | Render | Comma-separated Vercel frontend origins; `http://localhost:3000` and `http://localhost:5173` are allowed in local development. |
+| `NODE_ENV` | Render | Set to `production`. |
+| `MONGO_URI` | Render | MongoDB Atlas connection string; keep secret. |
+| `JWT_SECRET` | Render | Long random production secret; keep secret. |
+| `GEMINI_API_KEY` | Render | Optional Gemini API key; keep secret. |
+| `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD` | Render | Set only for first admin creation; remove after startup. |
+| `DEMO_ACCOUNTS_PASSWORD` | Render | Optional shared demo-account password. |
+| `VITE_DEMO_PASSWORD` | Vercel | Optional public demo-account password shown on the sign-in page; match the Render value. |
 
-The start script runs `tsx`, which is a dev dependency, so the build command installs dev dependencies too.
+### Local development
 
-### Vercel frontend with the Render API
+1. Copy `.env.example` to `.env`; set `MONGO_URI` and a local `JWT_SECRET`.
+2. Leave `VITE_API_URL` at `http://localhost:3000/api` for the default local backend.
+3. Run `npm install`, then `npm run dev`, and open `http://localhost:3000`.
 
-The repository includes `vercel.json` for deploying the Vite frontend to Vercel while keeping the Express API on Render. Vercel forwards `/api/*` requests to the live Render service, so the frontend can keep using same-origin API paths.
+### Hosting
 
-1. Import this GitHub repository into Vercel and keep the project root at `.`.
-2. Use the Vite defaults, or set the build command to `npm run build` and output directory to `dist`.
-3. Add `VITE_DEMO_PASSWORD` in Vercel only if you want the demo-account cards shown on the sign-in page. It must match `DEMO_ACCOUNTS_PASSWORD` on Render.
-4. Keep `MONGO_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, and other backend secrets in the Render service settings; do not add them to Vercel for this setup.
-
-If the Render API hostname changes, update the `/api/:path*` destination in `vercel.json` and redeploy. Commits pushed to the connected GitHub branch can then trigger Vercel deployments automatically.
-
-### Environment variables
-
-| Variable | Notes |
-| --- | --- |
-| `NODE_ENV` | `production` |
-| `NODE_VERSION` | `22` (Render setting) |
-| `MONGO_URI` | Atlas connection string with a user limited to this database |
-| `JWT_SECRET` | Required in production. Use a long random value. |
-| `GEMINI_API_KEY` | Optional. Enables open-ended assistant answers; PulseDev workflow answers and Google Search fallback still work without it. |
-| `DEMO_ACCOUNTS_PASSWORD` | Optional. Password for the four demo accounts, at least 6 characters |
-| `VITE_DEMO_PASSWORD` | Optional. Same value as above, used at build time to show it on the sign-in page |
+- **Vercel:** Root Directory `.`, build command `npm run build`, output directory `dist`. Set `VITE_API_URL` to the Render API URL ending in `/api`.
+- **Render:** Build command `npm ci --include=dev && npm run build`; start command `npm run start`. Set `CLIENT_URL` to the Vercel production origin; add preview origins comma-separated if needed.
+- Render's free tier may sleep while idle, so the first request can take a while. Monitor the backend with `GET /api/health`.
 
 ### First administrator
 

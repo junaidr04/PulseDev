@@ -7,9 +7,13 @@ const getAuthToken = (): string | null => {
   return localStorage.getItem('pulsedev_jwt_token');
 };
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/+$/, '');
+
 const request = async <T = any>(endpoint: string, options: RequestInit = {}): Promise<T> => {
   const token = getAuthToken();
   const headers = new Headers(options.headers || {});
+  const apiPath = endpoint.replace(/^\/api(?=\/|$)/, '') || '/';
+  const requestUrl = `${API_BASE_URL}${apiPath.startsWith('/') ? apiPath : `/${apiPath}`}`;
 
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
@@ -19,7 +23,7 @@ const request = async <T = any>(endpoint: string, options: RequestInit = {}): Pr
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(endpoint, {
+  const response = await fetch(requestUrl, {
     ...options,
     credentials: 'include',
     headers,

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
+import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -24,6 +25,24 @@ async function startServer() {
   await db.ready;
   const app = express();
   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+  const configuredOrigins = (process.env.CLIENT_URL || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const localOrigins = process.env.NODE_ENV === 'production'
+    ? []
+    : ['http://localhost:3000', 'http://localhost:5173'];
+  const allowedOrigins = new Set([...configuredOrigins, ...localOrigins]);
+
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} is not allowed by CORS`));
+    },
+    credentials: true,
+  }));
 
   // Body Parsing Middlewares
   app.use(express.json({ limit: '10mb' }));
@@ -42,6 +61,9 @@ async function startServer() {
   });
 
   // REST API Routes
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
   app.use('/api/users', userRoutes);
   app.get('/api/team-members', protect, requirePermission('team.read'), getUsers);
   app.use('/api/projects', projectRoutes);
