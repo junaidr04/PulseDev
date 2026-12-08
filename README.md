@@ -4,9 +4,9 @@ A role-based workspace for planning sprints, reviewing work and keeping a small 
 
 PulseDev puts an initiative overview, a sprint board, a QA review step, team chat, notifications and an AI planning assistant in one web app. The main idea is that important actions, like QA approval and issue ownership, are checked on the server and not just hidden in the UI.
 
-**Live demo:** https://pulsedev-jack.onrender.com
+**Live demo:** [pulsedev-jack.vercel.app](https://pulsedev-jack.vercel.app/)
 
-The demo runs on a free Render instance. If nobody has opened it for a while it goes to sleep, so the first load can take up to a minute.
+The frontend is hosted on Vercel. Its API runs on Render's free instance, which may sleep while idle; the first API request after a quiet period can take up to a minute.
 
 ## What is PulseDev?
 
@@ -238,8 +238,8 @@ Architecture: Vercel (frontend) -> Render (Express API) -> MongoDB Atlas.
 
 | Variable | Set on | Purpose |
 | --- | --- | --- |
-| `VITE_API_URL` | Vercel | Render API base URL ending in `/api`; local fallback is `http://localhost:3000/api`. |
-| `CLIENT_URL` | Render | Comma-separated Vercel frontend origins; `http://localhost:3000` and `http://localhost:5173` are allowed in local development. |
+| `VITE_API_URL` | Vercel | Production API base URL: `https://pulsedev-jack.onrender.com/api`. Local fallback: `http://localhost:3000/api`. |
+| `CLIENT_URL` | Render | Allowed frontend origins. Production: `https://pulsedev-jack.vercel.app`; separate multiple origins with commas. `http://localhost:3000` and `http://localhost:5173` are allowed in local development. |
 | `NODE_ENV` | Render | Set to `production`. |
 | `MONGO_URI` | Render | MongoDB Atlas connection string; keep secret. |
 | `JWT_SECRET` | Render | Long random production secret; keep secret. |
@@ -256,8 +256,8 @@ Architecture: Vercel (frontend) -> Render (Express API) -> MongoDB Atlas.
 
 ### Hosting
 
-- **Vercel:** Root Directory `.`, build command `npm run build`, output directory `dist`. Set `VITE_API_URL` to the Render API URL ending in `/api`.
-- **Render:** Build command `npm ci --include=dev && npm run build`; start command `npm run start`. Set `CLIENT_URL` to the Vercel production origin; add preview origins comma-separated if needed.
+- **Vercel:** Root Directory `.`, install command `npm ci`, build command `npm run build`, and output directory `dist`. Set `VITE_API_URL` to `https://pulsedev-jack.onrender.com/api`. To show the sample-account cards on sign-in, set `VITE_DEMO_PASSWORD` to the same value as Render's `DEMO_ACCOUNTS_PASSWORD`.
+- **Render:** Build command `npm ci --include=dev && npm run build`; start command `npm run start`. Set `CLIENT_URL` to `https://pulsedev-jack.vercel.app` (no trailing slash); add other allowed frontend origins separated by commas.
 - Render's free tier may sleep while idle, so the first request can take a while. Monitor the backend with `GET /api/health`.
 
 ### First administrator
